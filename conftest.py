@@ -4,7 +4,7 @@ import pytest
 import requests
 
 from api_client import StellarBurgersApi
-from user_setup import new_user_payload, register_with_cleanup
+from user_setup import new_user_payload
 
 
 @pytest.fixture
@@ -14,9 +14,25 @@ def api():
 
 
 @pytest.fixture
-def register_test_user(api, request):
+def _delete_user(api):
+    users_to_delete = []
+    yield users_to_delete
+
+    for headers in users_to_delete:
+        response = api.delete_user(headers)
+        response.raise_for_status()
+        if response.json()["success"] is not True:
+            raise RuntimeError("Не удалось удалить тестового пользователя")
+
+
+@pytest.fixture
+def register_test_user(api, _delete_user):
     def register(payload):
-        return register_with_cleanup(api, request.addfinalizer, payload)
+        response = api.register(payload)
+        if response.status_code == HTTPStatus.OK:
+            _delete_user.append({"Authorization": response.json()["accessToken"]})
+        return response
+
     return register
 
 
@@ -25,7 +41,6 @@ def registered_user(register_test_user):
     payload = new_user_payload()
     response = register_test_user(payload)
     response.raise_for_status()
-    assert response.status_code == HTTPStatus.OK
     return payload, response.json()
 
 

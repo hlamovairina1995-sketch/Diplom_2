@@ -1,0 +1,6 @@
+.venv/
+.vscode
+__pycache__/
+.pytest_cache/
+allure_results/
+.DS_Store
